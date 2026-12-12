@@ -41,8 +41,8 @@ Patchlight runs on your own host as a single binary. The only outbound traffic i
 ## Try it
 The free Apache-2.0 edition on GitHub carries the full ranking, the diff, and webhook and syslog alerts. Release 0.1.2 caps the inventory at 150 items. Make sure you are on 0.1.2 or later — earlier builds carry the resolver defect described above, and they are marked superseded.
 ```
-curl -LO https://github.com/nizartuanku/patchlight/releases/latest/download/patchlight-free-0.1.6-linux-amd64.tar.gz
-curl -LO https://github.com/nizartuanku/patchlight/releases/latest/download/SHA256SUMS
+curl -LO https://github.com/nizartuanku/patchlight/releases/download/v0.1.6/patchlight-free-0.1.6-linux-amd64.tar.gz
+curl -LO https://github.com/nizartuanku/patchlight/releases/download/v0.1.6/SHA256SUMS
 sha256sum -c SHA256SUMS
 tar xzf patchlight-free-0.1.6-linux-amd64.tar.gz && ./patchlight
 ```
