@@ -21,6 +21,7 @@ import (
 	"github.com/nizartuanku/hexward-core/hfs"
 	"github.com/nizartuanku/patchlight/core"
 	"github.com/nizartuanku/patchlight/hfsbridge"
+	"github.com/nizartuanku/patchlight/internal/reportkit"
 	"github.com/nizartuanku/patchlight/license"
 	"github.com/nizartuanku/patchlight/sched"
 	"github.com/nizartuanku/patchlight/store"
@@ -39,6 +40,13 @@ type Server struct {
 	ExportMeta     hfs.Meta
 	ExportEvidence hfs.EvidenceMode
 	Store          store.Store
+
+	// Reports. ReportScope is the subtitle (usually the host name),
+	// ReportBranding the Team white-label, ReportDir where stored runs live
+	// (nil or "" when no report has been scheduled).
+	ReportScope    string
+	ReportBranding reportkit.Branding
+	ReportDir      func() string
 	Scheduler      *sched.Scheduler
 
 	// Targets, when set, persists target add/remove so a restart restores the
@@ -137,6 +145,8 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /api/license", s.handleGetLicense)
 	mux.HandleFunc("POST /api/license", s.handleSetLicense)
 	mux.HandleFunc("GET /api/verification", s.handleVerification)
+	mux.HandleFunc("GET /api/report", s.handleReport)
+	mux.HandleFunc("GET /api/report/compare", s.handleReportCompare)
 
 	if s.ExtraRoutes != nil {
 		s.ExtraRoutes(mux)

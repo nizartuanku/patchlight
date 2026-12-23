@@ -11,9 +11,7 @@ package main
 
 import (
 	"context"
-	"crypto/ed25519"
 	"database/sql"
-	"encoding/base64"
 	"flag"
 	"fmt"
 	"io"
@@ -27,11 +25,13 @@ import (
 
 	"github.com/nizartuanku/hexward-core/hfs"
 	"github.com/nizartuanku/patchlight/epss"
+	"github.com/nizartuanku/patchlight/internal/reportkit"
 	"github.com/nizartuanku/patchlight/kev"
 	"github.com/nizartuanku/patchlight/license"
 	"github.com/nizartuanku/patchlight/notify"
 	"github.com/nizartuanku/patchlight/nvd"
 	"github.com/nizartuanku/patchlight/patchlight"
+	"github.com/nizartuanku/patchlight/report"
 	"github.com/nizartuanku/patchlight/sched"
 	"github.com/nizartuanku/patchlight/store"
 	"github.com/nizartuanku/patchlight/web"
@@ -54,9 +54,14 @@ var patchlightTierLimits = map[license.Tier]license.Limits{
 }
 
 func main() {
+	if len(os.Args) > 1 && os.Args[1] == "report" {
+		os.Exit(reportMain(os.Args[2:], os.Stdout, os.Stderr))
+	}
 	listen := flag.String("listen", "127.0.0.1:8425", "dashboard listen address")
 	dbPath := flag.String("db", "patchlight.db", "SQLite database path")
 	licFile := flag.String("license", "patchlight-license.key", "license key file")
+	repCompany := flag.String("report-company", os.Getenv("PATCHLIGHT_REPORT_COMPANY"), "white-label reports: company name shown in place of Patchlight (Team)")
+	repLogo := flag.String("report-logo", os.Getenv("PATCHLIGHT_REPORT_LOGO"), "white-label reports: PNG or JPEG logo file (Team)")
 	chf := registerChannelFlags(flag.CommandLine)
 	nvdKey := flag.String("nvd-api-key", "", "NVD API key (raises the rate limit)")
 	nvdCVEURL := flag.String("nvd-cve-url", "", "override NVD CVE API base (air-gapped mirror)")
@@ -101,13 +106,22 @@ func main() {
 		}
 	}
 
-	var pub ed25519.PublicKey
-	if issuerPublicKeyB64 != "" {
-		if b, err := base64.StdEncoding.DecodeString(issuerPublicKeyB64); err == nil {
-			pub = ed25519.PublicKey(b)
-		}
+	server := web.NewServer(module.Describe(), st, scheduler, issuerPub(), *licFile)
+	server.ReportScope = hostname()
+	schedFile := schedulePath(*dbPath)
+	server.ReportDir = func() string {
+		s, _, _ := reportkit.LoadSchedule(schedFile)
+		return s.Dir
 	}
-	server := web.NewServer(module.Describe(), st, scheduler, pub, *licFile)
+	brand, brandErr := loadBranding(*repCompany, *repLogo)
+	if brandErr != nil {
+		fatal(brandErr.Error())
+	}
+	server.ReportBranding = brand
+	if !brand.Empty() && !reportkit.Allowed(server.ReportOptions().Edition, reportkit.FeatureWhiteLabel) {
+		// not fatal: reports still render, under the running edition's own header
+		fmt.Fprintln(os.Stderr, "patchlight: "+reportkit.UpgradeLine(report.Slug, reportkit.FeatureWhiteLabel))
+	}
 	server.ExportMeta = hfs.Meta{Product: module.Describe().ID, Version: module.Describe().Version, Host: hostname()}
 	server.ExportEvidence = chf.evidenceMode()
 
@@ -155,6 +169,7 @@ func main() {
 	if err := scheduler.Start(ctx); err != nil {
 		fatal(err.Error())
 	}
+	go reportLoop(ctx, server, schedFile, time.Minute)
 
 	httpSrv := &http.Server{Addr: *listen, Handler: server.Handler()}
 	go func() {
