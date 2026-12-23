@@ -54,9 +54,10 @@ type cveCacheEntry struct {
 	fetched time.Time
 }
 
-// CVEsFor returns the CVEs affecting a CPE. NVD performs the version-range
-// matching via virtualMatchString, so this package never reimplements CPE
-// applicability logic.
+// CVEsFor returns the CVEs affecting a CPE. NVD selects them (by cpeName when
+// the target is a full product version); parseCVEs then keeps a CVE only when
+// one of its matches for this product covers the target's version (see
+// versionApplies), so a loose answer from NVD cannot become a finding.
 func (c *Client) CVEsFor(ctx context.Context, target cpe.CPE) ([]CVE, error) {
 	now := time.Now
 	if c.Now != nil {
@@ -82,8 +83,20 @@ func (c *Client) CVEsFor(ctx context.Context, target cpe.CPE) ([]CVE, error) {
 	if base == "" {
 		base = DefaultCVEBase
 	}
-	u := base + "?virtualMatchString=" + url.QueryEscape(target.Canonical())
-	body, err := c.Fetch(ctx, u)
+	// cpeName asks NVD "which CVEs apply to exactly this product version" and
+	// honours version ranges. virtualMatchString compares match strings and
+	// ignores the ranges: for httpd 2.4.49 on 23 December 2026 it returned 165
+	// CVEs, 150 of them for other versions, and missed 84 that do apply. It
+	// stays only as the fallback for a target NVD cannot take as a CPE name
+	// (no vendor or no version), with parseCVEs filtering what comes back.
+	var body []byte
+	var err error
+	if concrete(target) {
+		body, err = c.Fetch(ctx, base+"?cpeName="+url.QueryEscape(target.Canonical()))
+	}
+	if !concrete(target) || err != nil {
+		body, err = c.Fetch(ctx, base+"?virtualMatchString="+url.QueryEscape(target.Canonical()))
+	}
 	if err != nil {
 		return nil, err
 	}
@@ -96,6 +109,17 @@ func (c *Client) CVEsFor(ctx context.Context, target cpe.CPE) ([]CVE, error) {
 	c.cache[key] = cveCacheEntry{cves: cves, fetched: now()}
 	c.mu.Unlock()
 	return cves, nil
+}
+
+// concrete reports whether the target names one vendor, product and version,
+// which is what NVD's cpeName parameter requires.
+func concrete(t cpe.CPE) bool {
+	for _, f := range []string{t.Vendor, t.Product, t.Version} {
+		if f == "" || f == "*" || f == "-" {
+			return false
+		}
+	}
+	return true
 }
 
 // Resolve turns a free-text product (and version) into a CPE, best-effort, via
@@ -156,6 +180,7 @@ type cveFeed struct {
 						Vulnerable            bool   `json:"vulnerable"`
 						Criteria              string `json:"criteria"`
 						VersionStartIncluding string `json:"versionStartIncluding"`
+						VersionStartExcluding string `json:"versionStartExcluding"`
 						VersionEndExcluding   string `json:"versionEndExcluding"`
 						VersionEndIncluding   string `json:"versionEndIncluding"`
 					} `json:"cpeMatch"`
@@ -192,6 +217,12 @@ func parseCVEs(body []byte, target cpe.CPE) ([]CVE, error) {
 		}
 		c.CVSS, c.CVSSVector = bestCVSS(v.Metrics.V31, v.Metrics.V30, v.Metrics.V2)
 		c.FixedVersion, c.VersionRange, c.MatchedCPE = versionInfo(v.Configurations, target)
+		if c.MatchedCPE == "" && namesTarget(v.Configurations, target) {
+			// NVD returned the CVE for this product, but every match that names
+			// the product is for another version or a range this version is
+			// outside of. It does not affect the item being tracked.
+			continue
+		}
 		out = append(out, c)
 	}
 	return out, nil
@@ -212,6 +243,7 @@ func versionInfo(configs []struct {
 			Vulnerable            bool   `json:"vulnerable"`
 			Criteria              string `json:"criteria"`
 			VersionStartIncluding string `json:"versionStartIncluding"`
+			VersionStartExcluding string `json:"versionStartExcluding"`
 			VersionEndExcluding   string `json:"versionEndExcluding"`
 			VersionEndIncluding   string `json:"versionEndIncluding"`
 		} `json:"cpeMatch"`
@@ -234,10 +266,15 @@ func versionInfo(configs []struct {
 				if !m.Vulnerable || !criteriaIsTarget(m.Criteria, target) {
 					continue
 				}
+				if !versionApplies(m.Criteria, m.VersionStartIncluding, m.VersionStartExcluding, m.VersionEndExcluding, m.VersionEndIncluding, target) {
+					continue
+				}
 				matched = m.Criteria
 				var parts []string
 				if m.VersionStartIncluding != "" {
 					parts = append(parts, "≥ "+m.VersionStartIncluding)
+				} else if m.VersionStartExcluding != "" {
+					parts = append(parts, "> "+m.VersionStartExcluding)
 				}
 				if m.VersionEndExcluding != "" {
 					parts = append(parts, "< "+m.VersionEndExcluding)
@@ -253,6 +290,147 @@ func versionInfo(configs []struct {
 		}
 	}
 	return "", "", ""
+}
+
+// namesTarget reports whether any vulnerable cpeMatch in the configurations is
+// about the target's product, whatever its version.
+func namesTarget(configs []struct {
+	Nodes []struct {
+		CpeMatch []struct {
+			Vulnerable            bool   `json:"vulnerable"`
+			Criteria              string `json:"criteria"`
+			VersionStartIncluding string `json:"versionStartIncluding"`
+			VersionStartExcluding string `json:"versionStartExcluding"`
+			VersionEndExcluding   string `json:"versionEndExcluding"`
+			VersionEndIncluding   string `json:"versionEndIncluding"`
+		} `json:"cpeMatch"`
+	} `json:"nodes"`
+}, target cpe.CPE) bool {
+	for _, cfg := range configs {
+		for _, node := range cfg.Nodes {
+			for _, m := range node.CpeMatch {
+				if m.Vulnerable && criteriaIsTarget(m.Criteria, target) {
+					return true
+				}
+			}
+		}
+	}
+	return false
+}
+
+// versionApplies reports whether one cpeMatch covers the target's version.
+// NVD's virtualMatchString is not trusted for this: on 23 December 2026 it
+// returned CVE-2011-3368, matched on http_server 1.3, for an inventory item
+// at 2.4.49. A target without a version, or a bound that cannot be compared,
+// is kept: an extra finding is visible and can be dismissed, a dropped one
+// cannot.
+func versionApplies(criteria, startIncl, startExcl, endExcl, endIncl string, target cpe.CPE) bool {
+	tv := target.Version
+	if tv == "" || tv == "*" || tv == "-" {
+		return true
+	}
+	c, err := cpe.Parse(criteria)
+	if err != nil {
+		return true
+	}
+	if c.Version != "" && c.Version != "*" && c.Version != "-" {
+		return strings.EqualFold(c.Version, tv)
+	}
+	if startIncl != "" {
+		if d, ok := compareVersions(tv, startIncl); ok && d < 0 {
+			return false
+		}
+	}
+	if startExcl != "" {
+		if d, ok := compareVersions(tv, startExcl); ok && d <= 0 {
+			return false
+		}
+	}
+	if endExcl != "" {
+		if d, ok := compareVersions(tv, endExcl); ok && d >= 0 {
+			return false
+		}
+	}
+	if endIncl != "" {
+		if d, ok := compareVersions(tv, endIncl); ok && d > 0 {
+			return false
+		}
+	}
+	return true
+}
+
+// compareVersions orders two dotted version strings: negative when a is older
+// than b. Each segment compares by its leading number, then by what follows
+// ("1.1.1k" is newer than "1.1.1", "2.0rc1" older than "2.0"). ok is false
+// when a segment on either side does not start with a digit, so the caller
+// can decline to judge.
+func compareVersions(a, b string) (int, bool) {
+	as, bs := strings.Split(a, "."), strings.Split(b, ".")
+	for i := 0; i < len(as) || i < len(bs); i++ {
+		x, y := "0", "0"
+		if i < len(as) {
+			x = as[i]
+		}
+		if i < len(bs) {
+			y = bs[i]
+		}
+		xn, xr, xok := splitSegment(x)
+		yn, yr, yok := splitSegment(y)
+		if !xok || !yok {
+			return 0, false
+		}
+		if xn != yn {
+			if xn < yn {
+				return -1, true
+			}
+			return 1, true
+		}
+		if xr == yr {
+			continue
+		}
+		xp, yp := preRelease(xr), preRelease(yr)
+		switch {
+		case xr == "":
+			if yp {
+				return 1, true
+			}
+			return -1, true
+		case yr == "":
+			if xp {
+				return -1, true
+			}
+			return 1, true
+		case xr < yr:
+			return -1, true
+		default:
+			return 1, true
+		}
+	}
+	return 0, true
+}
+
+func splitSegment(s string) (n int, rest string, ok bool) {
+	i := 0
+	for i < len(s) && s[i] >= '0' && s[i] <= '9' {
+		i++
+	}
+	if i == 0 || i > 9 {
+		return 0, "", false
+	}
+	for _, ch := range s[:i] {
+		n = n*10 + int(ch-'0')
+	}
+	return n, strings.ToLower(s[i:]), true
+}
+
+func preRelease(rest string) bool {
+	rest = strings.TrimLeft(rest, "-_")
+	for _, p := range []string{"rc", "beta", "alpha", "pre", "dev", "b", "a"} {
+		if strings.HasPrefix(rest, p) {
+			return true
+		}
+	}
+	return false
 }
 
 // criteriaIsTarget reports whether an NVD cpeMatch criteria string describes

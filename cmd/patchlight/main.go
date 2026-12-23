@@ -196,7 +196,7 @@ func httpFetcher(nvdKey string) func(ctx context.Context, url string) ([]byte, e
 		if err != nil {
 			return nil, err
 		}
-		req.Header.Set("User-Agent", "Patchlight/0.1 (self-hosted)")
+		req.Header.Set("User-Agent", "Patchlight (self-hosted)")
 		if nvdKey != "" {
 			req.Header.Set("apiKey", nvdKey)
 		}

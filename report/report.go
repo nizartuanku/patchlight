@@ -144,6 +144,19 @@ func Build(product, scope string, recs []store.Record, targets []string, now tim
 	for _, r := range resolved {
 		rt.Rows = append(rt.Rows, []string{label(r), string(r.Severity), r.Title, day(*r.ResolvedAt)})
 	}
+	unchecked := 0
+	for _, x := range active {
+		if c, ok := x.Evidence["kev_checked"].(bool); ok && !c {
+			unchecked++
+		}
+	}
+	if unchecked > 0 {
+		d.KPIs = append(d.KPIs, reportkit.KPI{Label: "Ranked without the KEV check", Value: fmt.Sprint(unchecked)})
+		if d.Subtitle != "" {
+			d.Subtitle += " · "
+		}
+		d.Subtitle += fmt.Sprintf("the CISA KEV feed could not be loaded for %d finding(s); their ranking has no known-exploited check", unchecked)
+	}
 	d.Tables = []reportkit.Table{ht, ft, rt}
 	return d
 }

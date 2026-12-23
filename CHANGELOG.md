@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.2.1 — 2026-12-23
+
+- **Fixed: findings for the wrong version, and missing findings.** Patchlight asked NVD with `virtualMatchString`, which compares CPE match strings and ignores version ranges. Measured on 23 December 2026 for Apache httpd 2.4.49: 165 CVEs came back, 150 of them for other versions (CVE-2011-3368, matched on http_server 1.3, among them), and 84 CVEs that do affect 2.4.49 were missing. Patchlight now asks by `cpeName` whenever the item has a vendor, product and version, and keeps a CVE only when one of its matches for that product covers the item's version. The same item now returns 99 findings. `virtualMatchString` remains the fallback for an item without a vendor or version, with the same version filter applied to the answer.
+- **Fixed: the known-exploited check could be missing without a word.** `www.cisa.gov` refuses some networks with HTTP 403. When that happened every finding was ranked without KEV and nothing said so: CVE-2021-41773 came out as P2. Patchlight now falls back to CISA's own mirror of the catalogue (`github.com/cisagov/kev-data`), and treats an empty or non-JSON answer as a failure rather than as an empty catalogue.
+- **If KEV still cannot be loaded, the finding says so.** The title carries "KEV not checked", the evidence has `kev_checked: false`, the report adds a "Ranked without the KEV check" count and a line under the title, and the server logs the failure once (and once more when the feed is back). A `-kev-url` you set yourself is used as given, with no fallback.
+- After upgrading, findings created by 0.2.0 or earlier for another version of an item resolve on the next refresh, and the missing ones appear.
+
 ## 0.2.0 — 2026-12-23
 
 - **Reports: free edition now watermarked; scheduled and comparison reports in Pro; white-label in Team.** Patchlight had no report before this release, so nothing that worked in 0.1.6 is taken away. The item limit, refresh interval and history of every edition are unchanged.

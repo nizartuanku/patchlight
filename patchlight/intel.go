@@ -2,6 +2,9 @@ package patchlight
 
 import (
 	"context"
+	"fmt"
+	"os"
+	"sync"
 
 	"github.com/nizartuanku/patchlight/cpe"
 	"github.com/nizartuanku/patchlight/epss"
@@ -19,6 +22,29 @@ type LiveIntel struct {
 	NVD  *nvd.Client
 	KEV  *kev.Provider
 	EPSS *epss.Provider
+
+	mu      sync.Mutex
+	kevDown string // last KEV error that was logged; "" while the feed loads
+}
+
+// noteKEV logs a change in KEV availability once, not on every target.
+func (l *LiveIntel) noteKEV(err error) {
+	msg := ""
+	if err != nil {
+		msg = err.Error()
+	}
+	l.mu.Lock()
+	changed := msg != l.kevDown
+	l.kevDown = msg
+	l.mu.Unlock()
+	if !changed {
+		return
+	}
+	if msg == "" {
+		fmt.Fprintln(os.Stderr, "patchlight: CISA KEV feed loaded again; new scans carry the known-exploited check")
+		return
+	}
+	fmt.Fprintln(os.Stderr, "patchlight: CISA KEV feed could not be loaded ("+msg+"); findings are ranked without the known-exploited check and say so")
 }
 
 // CVEsFor implements Intel.
@@ -37,8 +63,12 @@ func (l *LiveIntel) CVEsFor(ctx context.Context, target cpe.CPE) ([]Vuln, error)
 	}
 
 	var cat kev.Catalog
+	kevUnknown := l.KEV == nil
 	if l.KEV != nil {
-		cat, _ = l.KEV.Get(ctx) // tolerate: no KEV enrichment on error
+		var kerr error
+		cat, kerr = l.KEV.Get(ctx) // tolerated, but never silently: see KEVUnknown
+		kevUnknown = kerr != nil
+		l.noteKEV(kerr)
 	}
 	var scores map[string]float64
 	if l.EPSS != nil {
@@ -55,6 +85,7 @@ func (l *LiveIntel) CVEsFor(ctx context.Context, target cpe.CPE) ([]Vuln, error)
 			EPSS:         scores[c.ID],
 			KEV:          cat.Has(c.ID),
 			KEVDateAdded: cat.DateAdded(c.ID),
+			KEVUnknown:   kevUnknown,
 			FixedVersion: c.FixedVersion,
 			MatchedCPE:   c.MatchedCPE,
 			VersionRange: c.VersionRange,

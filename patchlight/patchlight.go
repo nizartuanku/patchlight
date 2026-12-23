@@ -32,6 +32,7 @@ type Vuln struct {
 	EPSS         float64 `json:"epss"`           // exploit probability 0..1
 	KEV          bool    `json:"kev"`            // on CISA Known Exploited list
 	KEVDateAdded string  `json:"kev_date_added"` //
+	KEVUnknown   bool    `json:"kev_unknown"`    // the KEV feed could not be loaded when this was ranked
 	FixedVersion string  `json:"fixed_version"`  // if NVD/advisory gives one
 	MatchedCPE   string  `json:"matched_cpe"`    // the CPE NVD matched
 	VersionRange string  `json:"version_range"`  // human hint, e.g. "< 1.24.1"
@@ -91,6 +92,8 @@ func vulnFinding(targetCPE cpe.CPE, v Vuln) core.Finding {
 			why += " (" + v.KEVDateAdded + ")"
 		}
 		why += " · "
+	} else if v.KEVUnknown {
+		why += "KEV not checked · "
 	}
 	why += "EPSS " + formatProb(v.EPSS) + " · CVSS " + formatScore(v.CVSS)
 
@@ -109,6 +112,7 @@ func vulnFinding(targetCPE cpe.CPE, v Vuln) core.Finding {
 			"epss":          v.EPSS,
 			"kev":           v.KEV,
 			"kev_date":      v.KEVDateAdded,
+			"kev_checked":   !v.KEVUnknown,
 			"fixed_version": v.FixedVersion,
 			"matched_cpe":   v.MatchedCPE,
 			"version_range": v.VersionRange,

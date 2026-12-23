@@ -144,3 +144,15 @@ func TestLiveIntelEnrichesFromFeeds(t *testing.T) {
 		t.Errorf("KEV vuln should rank P1, got %s", p)
 	}
 }
+
+func TestFindingSaysWhenKEVWasNotChecked(t *testing.T) {
+	target, _ := cpe.Parse("cpe:2.3:a:apache:http_server:2.4.49:*:*:*:*:*:*:*")
+	f := vulnFinding(target, Vuln{ID: "CVE-2021-41773", CVSS: 9.8, EPSS: 0.99, KEVUnknown: true})
+	if !strings.Contains(f.Title, "KEV not checked") || f.Evidence["kev_checked"] != false {
+		t.Fatalf("title %q evidence %v", f.Title, f.Evidence["kev_checked"])
+	}
+	f = vulnFinding(target, Vuln{ID: "CVE-2021-41773", CVSS: 9.8, EPSS: 0.99, KEV: true})
+	if strings.Contains(f.Title, "not checked") || f.Evidence["kev_checked"] != true || f.Severity != core.SeverityCritical {
+		t.Fatalf("checked finding: %q %v %s", f.Title, f.Evidence["kev_checked"], f.Severity)
+	}
+}

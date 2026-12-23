@@ -208,6 +208,10 @@ Environment equivalents: `PATCHLIGHT_AI_ASSIST_URL`, `PATCHLIGHT_AI_ASSIST_KEY_F
 - Patchlight **prioritises** vulnerabilities; it does not **scan** hosts to
   discover what's installed — you supply inventory (manually, by CPE, or via
   SBOM). Pair it with an SBOM generator for automatic inventory.
+- If the CISA KEV catalogue cannot be loaded from www.cisa.gov or from CISA's
+  GitHub mirror, findings are still ranked, by EPSS and CVSS only. Each one
+  then says "KEV not checked" and the report counts them; treat that ranking
+  as incomplete until the feed is back.
 - Accuracy depends on NVD's CPE data and your inventory's precision — every
   finding shows the matched CPE and version range so you can sanity-check.
 - **A name Patchlight has never seen may still resolve to the wrong CPE.**
