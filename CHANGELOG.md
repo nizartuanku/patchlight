@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Docs: the README says plainly that the email, Slack, Telegram, PagerDuty and MS Teams channels in the edition table are not in any current build. Webhook, syslog and the SIEM export are.
+
 ## 0.2.1 — 2026-12-23
 
 - **Fixed: findings for the wrong version, and missing findings.** Patchlight asked NVD with `virtualMatchString`, which compares CPE match strings and ignores version ranges. Measured on 23 December 2026 for Apache httpd 2.4.49: 165 CVEs came back, 150 of them for other versions (CVE-2011-3368, matched on http_server 1.3, among them), and 84 CVEs that do affect 2.4.49 were missing. Patchlight now asks by `cpeName` whenever the item has a vendor, product and version, and keeps a CVE only when one of its matches for that product covers the item's version. The same item now returns 99 findings. `virtualMatchString` remains the fallback for an item without a vendor or version, with the same version filter applied to the answer.

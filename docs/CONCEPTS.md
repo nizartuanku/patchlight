@@ -46,7 +46,7 @@ curl -LO https://github.com/nizartuanku/patchlight/releases/download/v0.2.1/SHA2
 sha256sum -c SHA256SUMS
 tar xzf patchlight-free-0.2.1-linux-amd64.tar.gz && ./patchlight
 ```
-Pro (500 items, custom schedule, Slack/Telegram/email) and Team (unlimited, PagerDuty/Teams) are on Whop; Whop sells paid licences only.
+Pro (500 items, custom schedule) and Team (unlimited) are on Whop. Every edition alerts by webhook and syslog; email, Slack, Telegram, PagerDuty and MS Teams are not in any current build. Whop sells paid licences only.
 Nizar Tuanku — Cybersecurity. · github.com/nizartuanku/patchlight
 
 ## Terms used above
