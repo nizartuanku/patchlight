@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Docs: Honest limits in the README now says that removing an item leaves its open findings behind, and how to clear them.
 - Docs: the README says plainly that the email, Slack, Telegram, PagerDuty and MS Teams channels in the edition table are not in any current build. Webhook, syslog and the SIEM export are.
 
 ## 0.2.1 — 2026-12-23

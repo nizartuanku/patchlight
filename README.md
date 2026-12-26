@@ -235,6 +235,7 @@ Environment equivalents: `PATCHLIGHT_AI_ASSIST_URL`, `PATCHLIGHT_AI_ASSIST_KEY_F
   numbers, not black-box verdicts.
 - Not a patch-deployment tool, and not a replacement for a host vuln scanner — a
   high-signal prioritiser that complements one.
+- **Removing an item leaves its open findings behind in this release.** Nothing scans the item any more, so they cannot resolve on their own: they stay open and keep counting in the dashboard and the vulnerability report, also after a restart. Press **Suppress** on each of them, before or after you remove the item.
 
 ## Built by
 
