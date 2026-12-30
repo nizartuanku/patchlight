@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+## 0.2.2 — 2026-12-30
+
+- **Items that cannot be scanned no longer look clean.** When a scan failed (NVD or your mirror could not be reached or answered with an error), Patchlight said nothing: the dashboard showed the item with 0 findings, exactly like one that was scanned and had none. Now the dashboard opens with the items that were not scanned and why, each row shows when it was last scanned, and "All clear" appears only when every item was scanned.
+- **A failed scan is tried again after 30 seconds**, then with growing pauses of up to 15 minutes, instead of at the next scheduled scan. The service log names the item and the reason.
+- `GET /api/targets` has new fields: `scan` (`ok`, `failed` or `pending`), `scan_error`, `last_success`, `last_attempt`, `next_try` and `failures`. `GET /api/summary` has `not_scanned` and `pending`. Existing fields are unchanged.
+- **The report names what was not scanned.** It has a "Not scanned" count and table, a warning at the top, and "not scanned" instead of "none" in the item table. This applies to exported, scheduled and comparison reports too.
+- The database gains one table, `scan_status`. Nothing needs to be migrated, and an older release ignores it.
 - Docs: the README says plainly that the custom scan interval in the edition table is not in any current build.
 - Docs: Honest limits in the README now says that removing an item leaves its open findings behind, and how to clear them.
 - Docs: the README says plainly that the email, Slack, Telegram, PagerDuty and MS Teams channels in the edition table are not in any current build. Webhook, syslog and the SIEM export are.

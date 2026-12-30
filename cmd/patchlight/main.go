@@ -92,6 +92,13 @@ func main() {
 
 	module := patchlight.New(intel)
 	scheduler := sched.New(engine, sched.Config{})
+	// A scan that fails is said out loud: on the dashboard, in the report, and
+	// here for whoever reads the service log.
+	scheduler.OnError = func(e sched.ScanError) {
+		if e.WorthLogging() {
+			fmt.Fprintln(os.Stderr, "patchlight: "+e.String())
+		}
+	}
 	if err := scheduler.Register(module); err != nil {
 		fatal(err.Error())
 	}

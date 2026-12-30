@@ -237,6 +237,7 @@ Environment equivalents: `PATCHLIGHT_AI_ASSIST_URL`, `PATCHLIGHT_AI_ASSIST_KEY_F
   numbers, not black-box verdicts.
 - Not a patch-deployment tool, and not a replacement for a host vuln scanner — a
   high-signal prioritiser that complements one.
+- **An item whose lookup fails is listed as "not scanned", with the reason**, and is tried again within 15 minutes. Patchlight does not send an alert for this: look at the dashboard, the report or the service log. Releases up to 0.2.1 showed such an item as one without CVEs.
 - **Removing an item leaves its open findings behind in this release.** Nothing scans the item any more, so they cannot resolve on their own: they stay open and keep counting in the dashboard and the vulnerability report, also after a restart. Press **Suppress** on each of them, before or after you remove the item.
 
 ## Built by

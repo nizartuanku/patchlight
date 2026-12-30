@@ -6,6 +6,8 @@ import (
 
 	"github.com/nizartuanku/patchlight/internal/reportkit"
 	"github.com/nizartuanku/patchlight/report"
+	"github.com/nizartuanku/patchlight/sched"
+	"github.com/nizartuanku/patchlight/store"
 )
 
 // ReportData builds the certificate report from the current findings and
@@ -17,14 +19,18 @@ func (s *Server) ReportData(now time.Time) (reportkit.Data, error) {
 		return reportkit.Data{}, err
 	}
 	var targets []string
-	for _, t := range s.Scheduler.ListTargets(s.Module.ID) {
-		targets = append(targets, t.Canonical)
+	var scans []store.ScanStatus
+	for _, t := range s.Scheduler.TargetStatuses(s.Module.ID) {
+		targets = append(targets, t.Target.Canonical)
+		if t.State != sched.StatePending {
+			scans = append(scans, t.Scan)
+		}
 	}
 	name := s.Module.Name
 	if name == "" {
 		name = "Patchlight"
 	}
-	return report.Build(name, s.ReportScope, recs, targets, now), nil
+	return report.WithScans(report.Build(name, s.ReportScope, recs, targets, now), targets, scans), nil
 }
 
 // ReportOptions is how reports render under the licence in force right now.
