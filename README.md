@@ -24,7 +24,7 @@ never leaves your network** — only CPE queries go to the public feeds (NVD, CI
 KEV, FIRST EPSS), never to us, and you can point them at a local mirror. No
 telemetry. License validation is offline cryptography — no phone-home, ever.
 
-**See the actual output** — [a real match against two named CVEs](docs/samples/): Apache httpd 2.4.49 and Log4j 2.14.1, checked for real against live NVD/CISA KEV/FIRST EPSS feeds, findings reported exactly as the API returned them.
+**See the actual output** — [a real match against two named releases](docs/samples/): Apache httpd 2.4.49 and Log4j 2.14.1, checked for real against live NVD/CISA KEV/FIRST EPSS feeds, findings reported exactly as the API returned them.
 
 ## Quick start
 
@@ -237,6 +237,12 @@ Environment equivalents: `PATCHLIGHT_AI_ASSIST_URL`, `PATCHLIGHT_AI_ASSIST_KEY_F
   numbers, not black-box verdicts.
 - Not a patch-deployment tool, and not a replacement for a host vuln scanner — a
   high-signal prioritiser that complements one.
+- **Some matches are about an add-on, not about the item itself.** When NVD
+  names your software only as the platform for another product, for example
+  Apache httpd for the ModSecurity module, Patchlight still writes "affects
+  apache http_server". Measured on 31 December 2026 with release 0.2.2: 12 of
+  the 99 findings for httpd 2.4.49. The evidence of such a finding has an empty
+  `matched_cpe`; it matters only if you run that add-on.
 - **An item whose lookup fails is listed as "not scanned", with the reason**, and is tried again within 15 minutes. Patchlight does not send an alert for this: look at the dashboard, the report or the service log. Releases up to 0.2.1 showed such an item as one without CVEs.
 - **Removing an item leaves its open findings behind in this release.** Nothing scans the item any more, so they cannot resolve on their own: they stay open and keep counting in the dashboard and the vulnerability report, also after a restart. Press **Suppress** on each of them, before or after you remove the item.
 

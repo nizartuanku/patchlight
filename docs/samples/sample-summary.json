@@ -1,1 +1,17 @@
-{"product":"Patchlight","tier":"free","counts":{"critical":5,"high":13,"low":21,"medium":59},"open_total":98,"targets":2,"max_targets":150,"can_scan_now":false,"target_kind":"cpe"}
+{
+    "product": "Patchlight",
+    "tier": "free",
+    "counts": {
+        "critical": 6,
+        "high": 13,
+        "low": 30,
+        "medium": 60
+    },
+    "open_total": 109,
+    "targets": 2,
+    "max_targets": 150,
+    "not_scanned": 0,
+    "pending": 0,
+    "can_scan_now": false,
+    "target_kind": "cpe"
+}

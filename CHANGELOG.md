@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Docs: `docs/samples/` is a new run of the 0.2.2 release: 109 findings, 6 of them on CISA KEV. The previous sample came from 0.1.3 and advised patching Log4j 2.14.1 "to ≥ 2.3.1", an older release; the current release names the right branch.
+- Docs: Honest limits says that some CVEs are listed for the platform of another product (Apache httpd for ModSecurity, for example), and how to recognise them.
+
 ## 0.2.2 — 2026-12-30
 
 - **Items that cannot be scanned no longer look clean.** When a scan failed (NVD or your mirror could not be reached or answered with an error), Patchlight said nothing: the dashboard showed the item with 0 findings, exactly like one that was scanned and had none. Now the dashboard opens with the items that were not scanned and why, each row shows when it was last scanned, and "All clear" appears only when every item was scanned.
