@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Docs: the README says plainly that history is the same in every edition. No current build deletes old findings; the per-edition history limits in the edition table were never built.
 - Docs: `docs/samples/` is a new run of the 0.2.2 release: 109 findings, 6 of them on CISA KEV. The previous sample came from 0.1.3 and advised patching Log4j 2.14.1 "to ≥ 2.3.1", an older release; the current release names the right branch.
 - Docs: Honest limits says that some CVEs are listed for the platform of another product (Apache httpd for ModSecurity, for example), and how to recognise them.
 

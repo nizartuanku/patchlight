@@ -62,12 +62,13 @@ it (or a local mirror):
 | Scan interval | Every 12 hours (fixed) | Custom + scan-now | Custom + scan-now |
 | Alert channels | Webhook, syslog | + Email, Slack, Telegram | + PagerDuty, MS Teams |
 | Offline / air-gapped mirror | ✅ | ✅ | ✅ |
-| History | 30 days | 1 year | Unlimited |
 | Support | Community | Email | Priority |
 
 **Email, Slack, Telegram, PagerDuty and MS Teams are not available.** No current Patchlight build, free or paid, has a setting for them: every edition sends alerts by webhook and syslog, plus the SIEM export. Do not buy Pro or Team for those channels today.
 
 **A custom scan interval is not available.** No current Patchlight build, free or paid, has a setting for it: every edition scans every 12 hours. Pro and Team add **Scan now** to the dashboard. Do not buy Pro or Team for a custom interval today.
+
+**History is the same in every edition.** No current Patchlight build, free or paid, deletes old findings: resolved findings stay in the local database. Earlier versions of this table listed 30 days for Free, one year for Pro and unlimited history for Team; those limits were never built. Do not buy Pro or Team for longer history.
 
 **Whop sells paid licences only.** Free: github.com/nizartuanku/patchlight — this repository is the free edition, Apache-2.0, no time limit; nothing on Whop is free, so try it here first.
 
@@ -77,7 +78,7 @@ Pro ($29/mo) and Team ($99/mo) licenses, each with a 14-day free trial:
 A license key activates instantly and validates **offline**. An expired key
 returns to free limits.
 
-The item limit, refresh interval and history of every edition are unchanged. Reports follow the same table in every Hexward tool:
+The item limit and refresh interval of every edition are unchanged. Reports follow the same table in every Hexward tool:
 
 | Reports | Free | Pro | Team |
 |---|---|---|---|
